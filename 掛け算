@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>掛け算マスター：2桁×1桁</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+            background-color: #f0f9ff;
+        }
+
+        .choice-btn {
+            transition: transform 0.1s ease, background-color 0.2s;
+        }
+
+        .choice-btn:active {
+            transform: scale(0.95);
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .correct-bg { background-color: #dcfce7 !important; border-color: #22c55e !important; }
+        .wrong-bg { background-color: #fee2e2 !important; border-color: #ef4444 !important; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="bg-white w-full max-w-md rounded-3xl shadow-xl overflow-hidden border-4 border-blue-200">
+        
+        <!-- スタート画面 -->
+        <div id="start-screen" class="p-8 text-center">
+            <h1 class="text-3xl font-bold text-blue-600 mb-6">掛け算マスター<br><span class="text-xl">2桁 × 1桁</span></h1>
+            <div class="mb-8">
+                <p class="text-gray-600">全10問のクイズに挑戦しよう！</p>
+                <p class="text-gray-600">めざせ全問正解！</p>
+            </div>
+            <button onclick="startGame()" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-4 px-10 rounded-full text-xl shadow-lg transition-all">
+                スタート！
+            </button>
+        </div>
+
+        <!-- クイズ画面 -->
+        <div id="quiz-screen" class="hidden p-6">
+            <div class="flex justify-between items-center mb-6">
+                <span id="progress-text" class="text-blue-500 font-bold text-lg">第 1 / 10 問</span>
+                <span id="score-badge" class="bg-orange-100 text-orange-600 px-3 py-1 rounded-full text-sm font-bold">正解: 0</span>
+            </div>
+
+            <div class="text-center mb-10">
+                <div id="problem-text" class="text-5xl font-bold text-gray-800 tracking-wider">
+                    23 × 4 = ?
+                </div>
+            </div>
+
+            <div id="choices-container" class="grid grid-cols-2 gap-4">
+                <!-- 選択肢がここに生成される -->
+            </div>
+
+            <!-- フィードバック表示用 -->
+            <div id="feedback" class="h-12 mt-6 text-center text-2xl font-bold transition-opacity duration-300 opacity-0">
+                正解！
+            </div>
+        </div>
+
+        <!-- リザルト画面 -->
+        <div id="result-screen" class="hidden p-8 text-center">
+            <h2 class="text-2xl font-bold text-gray-700 mb-4">結果発表</h2>
+            <div class="text-6xl font-bold text-blue-600 mb-6">
+                <span id="final-score">0</span><span class="text-2xl text-gray-500"> / 10 問</span>
+            </div>
+            <p id="rank-message" class="text-xl font-bold text-orange-500 mb-8 italic">素晴らしい！</p>
+            
+            <button onclick="restartGame()" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-8 rounded-full text-lg shadow-md transition-all">
+                もう一度あそぶ
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        let currentQuestion = 0;
+        let score = 0;
+        let problem = { a: 0, b: 0, answer: 0 };
+        const totalQuestions = 10;
+        let isAnswering = false;
+
+        function startGame() {
+            currentQuestion = 0;
+            score = 0;
+            updateScoreBadge();
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            if (currentQuestion >= totalQuestions) {
+                showResult();
+                return;
+            }
+
+            currentQuestion++;
+            isAnswering = false;
+            document.getElementById('progress-text').innerText = `第 ${currentQuestion} / ${totalQuestions} 問`;
+            document.getElementById('feedback').style.opacity = '0';
+
+            // 問題生成
+            const a = Math.floor(Math.random() * 90) + 10; // 10-99
+            const b = Math.floor(Math.random() * 8) + 2;   // 2-9
+            problem = { a, b, answer: a * b };
+
+            document.getElementById('problem-text').innerHTML = `${a} <span class="text-3xl text-blue-400">×</span> ${b} = <span class="text-blue-500">?</span>`;
+
+            generateChoices();
+        }
+
+        function generateChoices() {
+            const container = document.getElementById('choices-container');
+            container.innerHTML = '';
+            
+            const choices = new Set();
+            choices.add(problem.answer);
+
+            // 間違いの選択肢を作るロジック
+            while (choices.size < 4) {
+                let wrong;
+                const r = Math.random();
+                if (r < 0.3) {
+                    // 繰り上がり忘れ（十の位だけ計算して足すミスなど）
+                    wrong = (Math.floor(problem.a / 10) * problem.b) * 10 + (problem.a % 10 * problem.b);
+                } else if (r < 0.6) {
+                    // ±10、±1のズレ
+                    const offset = [10, -10, 1, -1][Math.floor(Math.random() * 4)];
+                    wrong = problem.answer + offset;
+                } else {
+                    // 近い適当な数
+                    wrong = problem.answer + (Math.floor(Math.random() * 20) - 10);
+                }
+
+                if (wrong > 0 && wrong !== problem.answer) {
+                    choices.add(wrong);
+                }
+            }
+
+            // シャッフル
+            const shuffledChoices = Array.from(choices).sort(() => Math.random() - 0.5);
+
+            shuffledChoices.forEach(choice => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn bg-white border-2 border-blue-200 hover:border-blue-400 py-4 rounded-2xl text-2xl font-bold text-gray-700 shadow-sm';
+                btn.innerText = choice;
+                btn.onclick = () => checkAnswer(choice, btn);
+                container.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(choice, btn) {
+            if (isAnswering) return;
+            isAnswering = true;
+
+            const feedback = document.getElementById('feedback');
+            feedback.style.opacity = '1';
+
+            if (choice === problem.answer) {
+                score++;
+                updateScoreBadge();
+                btn.classList.add('correct-bg');
+                feedback.innerText = '正解！ ✨';
+                feedback.className = 'h-12 mt-6 text-center text-2xl font-bold text-green-500 transition-opacity';
+            } else {
+                btn.classList.add('wrong-bg');
+                feedback.innerText = `おしい！ 正解は ${problem.answer}`;
+                feedback.className = 'h-12 mt-6 text-center text-2xl font-bold text-red-500 transition-opacity';
+                
+                // 正解のボタンをハイライト
+                const buttons = document.querySelectorAll('.choice-btn');
+                buttons.forEach(b => {
+                    if (parseInt(b.innerText) === problem.answer) {
+                        b.classList.add('correct-bg');
+                    }
+                });
+            }
+
+            setTimeout(() => {
+                nextQuestion();
+            }, 1500);
+        }
+
+        function updateScoreBadge() {
+            document.getElementById('score-badge').innerText = `正解: ${score}`;
+        }
+
+        function showResult() {
+            document.getElementById('quiz-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('final-score').innerText = score;
+
+            let msg = '';
+            if (score === 10) msg = 'パーフェクト！掛け算マスターだね！🥇';
+            else if (score >= 8) msg = 'すごい！ほとんど正解だよ！🥈';
+            else if (score >= 5) msg = 'その調子！次はもっといけるはず！🥉';
+            else msg = 'がんばったね！もう一度やってみよう！🌱';
+            
+            document.getElementById('rank-message').innerText = msg;
+        }
+
+        function restartGame() {
+            startGame();
+        }
+    </script>
+</body>
+</html>
